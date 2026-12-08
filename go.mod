@@ -17,7 +17,7 @@ require (
 	github.com/remeh/sizedwaitgroup v1.0.0
 	github.com/sinshu/go-meltysynth v0.1.2
 	github.com/youthlin/silk v0.0.4
-	github.com/zeebo/blake3 v0.2.4
+	github.com/zeebo/blake3 v0.3.0
 	golang.org/x/sys v0.50.0
 )
 
@@ -29,7 +29,6 @@ require (
 	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/jfreymuth/pulse v0.1.3 // indirect
 	github.com/jupiterrider/ffi v0.8.0 // indirect
-	github.com/klauspost/cpuid/v2 v2.4.2 // indirect
 	github.com/quic-go/qpack v0.6.0 // indirect
 	golang.org/x/crypto v0.58.0 // indirect
 	golang.org/x/exp v0.0.0-20240506185415-9bf2ced13842 // indirect
