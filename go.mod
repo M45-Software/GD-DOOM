@@ -7,7 +7,7 @@ require (
 	github.com/Distortions81/GoBeep86 v0.0.1
 	github.com/Distortions81/g726 v0.0.8
 	github.com/Distortions81/impsynth v0.1.3
-	github.com/coder/websocket v1.8.15
+	github.com/coder/websocket v1.8.16
 	github.com/dustin/go-humanize v1.1.0
 	github.com/gen2brain/raylib-go/raylib v0.60.1
 	github.com/hajimehoshi/ebiten/v2 v2.10.6
