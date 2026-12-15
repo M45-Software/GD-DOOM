@@ -246,3 +246,54 @@ func TestAuthorityMouseShowsPendingYawBeforeSendingCommand(t *testing.T) {
 		t.Fatalf("command changed the preview: render=%x body=%x preview=%x commands=%d", g.renderAngle, g.p.angle, preview, len(client.sent))
 	}
 }
+
+func TestAuthorityWalkingSharesPositionPhaseWithMouseYaw(t *testing.T) {
+	a, g, client := authorityClientTestWorld(t, 0)
+	g.opts.MouseLook, g.opts.SourcePortMode, g.opts.SmoothCameraYaw = true, true, true
+	g.mouseLookSuppressTicks = 0
+	client.snapshots = []netgame.Snapshot{predictionSnapshot(t, a, 1, netgame.InputAck{})}
+	now := time.Unix(100, 0)
+	period := time.Second / 35
+	walk := false
+	sample := func() demo.Tic {
+		cmd := g.buildAuthoritativeClientTic()
+		if walk {
+			cmd.Forward = 25
+		}
+		return cmd
+	}
+	frame := func(offset time.Duration, x int) {
+		t.Helper()
+		at := now.Add(offset)
+		authorityMouseFrame(t, g, at, x, sample)
+		g.prepareRenderStateAt(at)
+	}
+
+	frame(0, 100)
+	frame(period/2, 110)
+	standingYaw := g.renderAngle
+	if standingYaw == g.p.angle {
+		t.Fatal("standing mouse input was not visible before its command")
+	}
+	walk = true
+	frame(period, 110)
+	if g.p.x == g.prevPX && g.p.y == g.prevPY {
+		t.Fatal("fixture did not start walking")
+	}
+	if g.renderAngle != standingYaw || g.clientUpdate.moveYawStart == 0 {
+		t.Fatalf("starting to walk changed the visible yaw from %x to %x", standingYaw, g.renderAngle)
+	}
+
+	frame(2*period, 120)
+	frame(2*period+period/2, 135)
+	if g.prevPX == g.p.x && g.prevPY == g.p.y {
+		t.Fatal("fixture stopped walking")
+	}
+	if g.clientUpdate.mouseTurnPending == 0 {
+		t.Fatal("fixture did not retain a between-tic mouse turn")
+	}
+	want := interpolateCameraAngle(g.prevPrevAngle, g.prevAngle, g.p.angle, g.renderAlpha)
+	if got := g.renderAngle; got != want || got == g.p.angle {
+		t.Fatalf("walking yaw %x did not follow position phase %.3f (want %x, predicted %x)", got, g.renderAlpha, want, g.p.angle)
+	}
+}

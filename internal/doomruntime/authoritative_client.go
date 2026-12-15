@@ -16,6 +16,8 @@ import (
 type authorityClientUpdateState struct {
 	mouseTurnPending int64
 	mouseTurnApplied bool
+	mouseYawPreview  int64
+	moveYawStart     int64
 	firePending      bool
 	scoreboardHeld   bool
 	networkHUD       authorityNetworkHUDCache
@@ -211,6 +213,9 @@ func (g *game) updateAuthoritativeClientAt(now time.Time, sample func() demo.Tic
 			}
 			return fmt.Errorf("predict local input: %w", err)
 		}
+		// If we just started translating, carry the already displayed standing
+		// turn into the first movement frame instead of rewinding the view.
+		clock.moveYawStart, clock.mouseYawPreview = clock.mouseYawPreview, 0
 		clock.sequence++
 		reanchor, stepped = false, true
 		acknowledge = true
@@ -412,6 +417,7 @@ func (g *game) clearAuthoritativeInputIntent() {
 	g.pendingUse, g.clientUpdate.firePending, g.mouseLookSet = false, false, false
 	g.demoWeaponSlot, g.clientUpdate.turnHeld = 0, 0
 	g.input.mouseTurnRawAccum, g.clientUpdate.mouseTurnPending, g.clientUpdate.mouseTurnApplied = 0, 0, false
+	g.clientUpdate.mouseYawPreview, g.clientUpdate.moveYawStart = 0, 0
 }
 
 // The host clears sampled input after every Update, while network commands are
@@ -426,11 +432,13 @@ func (g *game) captureAuthoritativeMouseInput(active bool) {
 	if !g.opts.MouseLook {
 		g.mouseLookSet = false
 		g.input.mouseTurnRawAccum, g.clientUpdate.mouseTurnPending, g.clientUpdate.mouseTurnApplied = 0, 0, false
+		g.clientUpdate.mouseYawPreview, g.clientUpdate.moveYawStart = 0, 0
 		return
 	}
 	if g.mouseLookSuppressTicks > 0 {
 		g.mouseLookSuppressTicks--
 		g.input.mouseTurnRawAccum, g.clientUpdate.mouseTurnPending, g.clientUpdate.mouseTurnApplied = 0, 0, false
+		g.clientUpdate.mouseYawPreview, g.clientUpdate.moveYawStart = 0, 0
 		return
 	}
 	// A command represents at most a signed half-turn; bounding pending input
@@ -454,6 +462,7 @@ func (g *game) toggleAuthoritativeMouseLook() {
 	g.opts.MouseLook = !g.opts.MouseLook
 	g.mouseLookSet = false
 	g.input.mouseTurnRawAccum, g.clientUpdate.mouseTurnPending, g.clientUpdate.mouseTurnApplied = 0, 0, false
+	g.clientUpdate.mouseYawPreview, g.clientUpdate.moveYawStart = 0, 0
 	label := "Mouse Look OFF"
 	if g.opts.MouseLook {
 		label = "Mouse Look ON"
@@ -462,17 +471,29 @@ func (g *game) toggleAuthoritativeMouseLook() {
 	g.setHUDMessage(label, 70)
 }
 
-func (g *game) authorityImmediateMouseYaw() (uint32, bool) {
+func (g *game) authorityMouseCameraAngle(alpha float64) (uint32, bool) {
 	p := g.clientPrediction
+	clock := &g.clientUpdate
+	clock.mouseYawPreview = 0
 	if p == nil || !p.Ready() || !g.opts.SourcePortMode || !g.opts.MouseLook ||
 		g.isDead || g.p.reactionTime > 0 || g.p.justAttacked {
 		return 0, false
 	}
-	// Match command quantization so clearing the pending delta when its
-	// command is predicted does not undo visible rotation.
-	pending := g.clientUpdate.mouseTurnPending / fracUnit * fracUnit
-	if pending == 0 && !g.clientUpdate.mouseTurnApplied {
+	if g.prevPX != g.p.x || g.prevPY != g.p.y {
+		// While translating, yaw and position follow the same interpolation
+		// phase. Start the first movement frame at any standing preview that
+		// was already visible, then blend to the predicted yaw.
+		if clock.moveYawStart != 0 {
+			return lerpAngle(g.prevAngle+uint32(clock.moveYawStart), g.p.angle, alpha), true
+		}
 		return 0, false
 	}
+	// Match command quantization so consuming the delta in the next command
+	// does not undo visible rotation while standing still.
+	pending := clock.mouseTurnPending / fracUnit * fracUnit
+	if pending == 0 && !clock.mouseTurnApplied {
+		return 0, false
+	}
+	clock.mouseYawPreview = pending
 	return g.p.angle + uint32(pending), true
 }

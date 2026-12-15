@@ -289,6 +289,7 @@ func (p *ClientPrediction) reconcileAt(snapshot netgame.Snapshot, now time.Time)
 		p.renderCorrection = predictionRenderCorrection{}
 		p.renderEyeOffset = 0
 		p.supportCorrection = predictionSupportCorrection{}
+		p.g.clientUpdate.mouseYawPreview, p.g.clientUpdate.moveYawStart = 0, 0
 		p.g.markSimUpdate(now)
 	}
 	p.applyAuthoritySounds(r, wasReady)

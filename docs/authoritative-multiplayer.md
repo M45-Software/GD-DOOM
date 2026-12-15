@@ -418,8 +418,9 @@ command so a tap between command ticks still reaches the server. Regression
 tests cover startup suppression,
 repeated host samples, catch-up commands, sensitivity, inversion and correction
 without duplicate turning. In Source Port mode the local camera previews
-sampled mouse yaw between command ticks, with the same quantization as the
-next command. The current local weapon frame is shown as soon as its server
+sampled mouse yaw between command ticks while standing still, with the same
+quantization as the next command. When walking, position and yaw use the same
+interpolation phase. The current local weapon frame is shown as soon as its server
 snapshot is applied. The server still owns shots, damage, and door activation.
 
 Multiplayer input and snapshots are pumped on every 140 Hz host update; the
