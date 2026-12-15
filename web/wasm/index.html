@@ -176,22 +176,10 @@
       font-size: 14px;
     }
 
-    .meta-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin: 18px 0 0;
-    }
-
-    .meta-pill {
-      padding: 8px 10px;
-      border: 1px solid rgba(255, 183, 79, 0.4);
-      background: rgba(14, 9, 9, 0.74);
-      color: #fff1d3;
+    .build-info {
+      margin: 16px 0 0;
+      color: var(--muted);
       font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
     }
 
     .actions {
@@ -265,9 +253,8 @@
     }
 
     .controls li {
-      padding: 10px 12px;
-      border: 1px solid rgba(148, 57, 36, 0.36);
-      background: rgba(8, 6, 6, 0.48);
+      padding: 7px 0;
+      border-bottom: 1px solid rgba(148, 57, 36, 0.36);
       color: var(--muted);
       font-size: 13px;
     }
@@ -281,15 +268,15 @@
       font-size: 12px;
     }
 
+    .kbd-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 12px;
+    }
+
     .kbd-row kbd {
-      display: inline-block;
-      margin: 0 5px 5px 0;
-      padding: 2px 8px 3px;
-      border: 1px solid rgba(255, 183, 79, 0.62);
-      background: linear-gradient(180deg, #ffe1a7, #cf7a35);
-      color: #24150a;
-      font: 800 12px/1.2 inherit;
-      text-transform: uppercase;
+      color: var(--muted);
+      font-size: 13px;
     }
 
     .utilitybar {
@@ -312,7 +299,7 @@
       border: 1px solid rgba(148, 57, 36, 0.48);
       background: rgba(10, 8, 8, 0.84);
       color: #f6ddbc;
-      font: 700 12px/1 inherit "Trebuchet MS", Verdana, sans-serif;
+      font: 700 12px/1 "Trebuchet MS", Verdana, sans-serif;
       letter-spacing: 0.08em;
       text-transform: uppercase;
       box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
@@ -323,13 +310,30 @@
       cursor: pointer;
     }
 
-    .utility-button:hover,
-    .utility-button:focus-visible,
-    .wad-button:hover,
-    .wad-button:focus-visible {
-      border-color: rgba(255, 186, 92, 0.88);
+    .wad-button {
+      min-height: 44px;
+      padding: 0 16px;
+      border-color: #ff9b8a;
+      background: #d92029;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 900;
+      box-shadow: 0 0 18px rgba(255, 52, 52, 0.38);
+    }
+
+    .utility-button:hover {
+      border-color: #ffba5c;
       color: #fff3dd;
-      outline: none;
+    }
+
+    .wad-button:hover {
+      background: #ed2631;
+    }
+
+    .utility-button:focus-visible,
+    .wad-button:focus-visible {
+      outline: 2px solid #fff3dd;
+      outline-offset: 3px;
     }
 
     .mobile-like .utilitybar {
@@ -400,18 +404,13 @@
           <ul id="local-wad-overlays" aria-label="Ordered WAD overlays"></ul>
           <button id="local-wad-apply" class="secondary" type="button">Use selected WADs</button>
         </div>
-        <div class="meta-row">
-          <div class="meta-pill">Browser IWAD Picker</div>
-          <div class="meta-pill">GPU Shaders · Classic Look</div>
-          <div class="meta-pill">Persistent Saves</div>
-          <div id="build-pill" class="meta-pill">Build: local</div>
-        </div>
         <div class="actions">
           <button id="start-button" class="cta" type="button">GO TO HELL</button>
           <a class="secondary" href="https://github.com/Distortions81/GD-DOOM/releases/latest" target="_blank" rel="noreferrer">Download Desktop</a>
         </div>
         <p class="download-details">Windows · macOS · Linux · <a href="https://github.com/Distortions81/GD-DOOM" target="_blank" rel="noreferrer">View Repository</a></p>
         <p class="download-details">Free games: Freedoom Phase 1, Phase 2, and FreeDM. No other game required; downloads start when selected. <a href="./free-game-notices.txt" target="_blank" rel="noreferrer">Licenses and credits</a></p>
+        <p id="build-info" class="build-info">Build: local</p>
       </section>
 
       <aside class="sidebar" aria-labelledby="controls-title">

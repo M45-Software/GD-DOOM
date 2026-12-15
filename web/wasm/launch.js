@@ -8,7 +8,7 @@ const localWADPanel = document.getElementById("local-wad-panel");
 const localWADBase = document.getElementById("local-wad-base");
 const localWADOverlays = document.getElementById("local-wad-overlays");
 const localWADApply = document.getElementById("local-wad-apply");
-const buildPill = document.getElementById("build-pill");
+const buildInfo = document.getElementById("build-info");
 const statusAnnouncer = document.getElementById("status-announcer");
 let localWADLaunch = null;
 let localWADLoadGeneration = 0;
@@ -291,37 +291,20 @@ function claimFocusAndStart() {
   focusPlayer();
 }
 
-function updateBuildPill() {
-  if (!buildPill) {
+function updateBuildInfo() {
+  if (!buildInfo) {
     return;
   }
   const buildID = getBuildID();
-  buildPill.textContent = buildID ? `Build: ${buildID}` : "Build: local";
+  buildInfo.textContent = buildID ? `Build: ${buildID}` : "Build: local";
 }
 
-updateBuildPill();
+updateBuildInfo();
 initializePlayerFrame();
 
 if (isMobileLike()) {
   hideLocalWADControls();
   startDirectPlayer();
-}
-
-if (splash) {
-  splash.addEventListener("click", (event) => {
-    if (isInteractiveTarget(event.target)) {
-      return;
-    }
-    event.preventDefault();
-    claimFocusAndStart();
-  });
-  splash.addEventListener("touchstart", (event) => {
-    if (isInteractiveTarget(event.target)) {
-      return;
-    }
-    event.preventDefault();
-    claimFocusAndStart();
-  }, { passive: false });
 }
 
 if (startButton) {
