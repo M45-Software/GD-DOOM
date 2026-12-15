@@ -141,5 +141,6 @@ func ConfigureBoom(seed uint32, insurance bool) { global.ConfigureBoom(seed, ins
 func AdvanceLogicTic()                          { global.logicTic++ }
 func SetLogicTic(tic uint32)                    { global.logicTic = tic }
 
-// LogicTic is the completed-world-tic phase, preserved across maps and saves.
+// LogicTic is Boom gametic minus basetic at the next command, saved with RNG.
+// Level loads reset it; recorded pauses advance it without advancing the world.
 func LogicTic() uint32 { return global.logicTic }

@@ -1376,6 +1376,11 @@ func newGameWithRNG(m *mapdata.Map, opts Options, clearRNG bool) *game {
 			doomrand.ConfigureBoom(settings.Seed, settings.Insurance)
 		}
 	}
+	if !clearRNG && doomrand.Capture().Boom {
+		// G_DoLoadLevel resets boom_basetic for Boom compatibility, without
+		// clearing the random streams. Reset before spawning map actors.
+		doomrand.SetLogicTic(0)
+	}
 	if opts.DemoScript != nil {
 		opts = runtimecfg.PrepareDemoPlaybackOptions(opts, opts.DemoScript)
 	}

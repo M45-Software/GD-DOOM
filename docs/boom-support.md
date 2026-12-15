@@ -1011,7 +1011,7 @@ simulation or demo playback.
 
 ## Revenant and arch-vile combat comparisons
 
-Revenant tracers now use the saved world/RNG phase for their four-tic homing
+Revenant tracers now use the saved Boom timing phase for their four-tic homing
 cadence, including live games without a demo cursor. Boom resurrection checks
 use the restored corpse radius, reject blocked bodies, and restore full bounds
 to crushed corpses. Vanilla ghost resurrection remains available in vanilla
@@ -1059,9 +1059,9 @@ establish every crusher/resurrection interaction.
 
 The Ancient Aliens LMP uses the first 500 commands of the pinned `aa01o023`
 movement route with monsters enabled and attack held. It includes awake monsters,
-a cyberdemon firing rockets, monster damage/death and player death. This is an
-opening-encounter combat demo, not a completed-map combat run or a verification
-of death/rebirth transitions.
+a cyberdemon firing rockets, monster damage/death and player death. This original case is an
+opening-encounter combat demo. The additional death/rebirth comparisons below
+extend it without claiming a completed-map combat run.
 
 Each tic compares player position, angle, momentum, health, armor, bullets and
 eye height; ordered monster, missile and effect states, countdowns and physics;
@@ -1081,6 +1081,66 @@ keyframe and authority-codec round trips. The multiplayer simulation ID is now
 retain the teleport camera's cached onground state. The previous Boom formats
 retain their RNG streams when loaded and default the new camera cache.
 
+## Boom death, rebirth and recorded pause timing
+
+Boom level reloads now reset the `gametic - boom_basetic` phase before map
+actors spawn, while preserving the random streams and their indices. Recorded
+pause commands advance this phase even while `P_Ticker` and gameplay RNG draws
+are frozen. This matches DSDA's separate command and world clocks. Rebirth keeps
+the command cursor and rebuilds the level, player inventory, actors and movers.
+No new snapshot fields were needed: the existing saved RNG phase remains the
+continuation state.
+
+The repeated Ancient Aliens encounters also exposed a collision difference:
+after `A_Fall` clears solidity, Boom corpses can continue sliding through other
+actors. Movement and height clipping now respect that flag. Arch-vile fit checks
+explicitly restore solid-body collision, so an overlapping actor still rejects
+resurrection. Vanilla compatibility retains its previous blocking behavior.
+
+The expanded `scripts/verify_boom_combat.py` compares the original combat cases,
+16 generated 1,600-tic rebirth demos, and two longer Ancient Aliens cases against
+DSDA-Doom 0.27.5. The generated demos vary revenants/arch-viles, seeds 0/1993,
+RNG insurance, delayed/held use, use across a lethal tic, recorded pauses and
+pausing on the first command after a reload. Real pickups supply a shotgun,
+backpack and key before death, making inventory reset observable. Monster AI,
+attacks, damage and rebirth run normally in both engines.
+
+The extended Ancient Aliens route lasts **1,860 tics**, including death and
+rebirth at command 518. A **2,003-tic** loop repeats the opening encounter four
+times: reference reloads occur at commands 501, 1002 and 1503, with player deaths
+at commands 276, 814, 1307 and 1897 (zero-based). Both use the pinned `aa01o023`
+movement commands with monsters enabled and attack held. Neither is a map-clear
+demo, and arbitrary full-map combat remains outside the verified scope.
+
+Rebirth traces additionally compare level time, live/dead/reborn state, Boom
+phase, ready/pending weapon, weapon state/countdown, all ammo pools, owned
+weapons, keys, backpack and view recovery. The ordinary ordered actor, momentum,
+health and gameplay RNG comparisons remain enabled. Coverage checks require
+actual deaths and reloads, continuing streams, restored starting inventory and
+collected pickups; pause-after-reload cases require a frozen first level tic.
+Cosmetic weapon bob, cosmetic misc RNG and identity among same-type targets
+remain excluded.
+
+| Comparison | Matching tics |
+| --- | ---: |
+| Original 28 combat comparisons | 17,100 / 17,100 |
+| 16 generated rebirth/pause comparisons | 25,600 / 25,600 |
+| Two extended Ancient Aliens comparisons | 3,863 / 3,863 |
+| Total, 46 comparisons | **46,563 / 46,563** |
+
+All coverage checks pass. The existing RNG vectors, perpetual lifts, 19
+option/combat demos, 622,080 weapon frames, 1,340,462 mover/sound frames and
+5,772 no-monsters route frames also pass. The full Go suite and native raylib
+runtime suite pass, including reload-phase, recorded-pause, corpse collision,
+save/keyframe continuation and authority-codec tests.
+
+Run the complete matrix using the combat verifier command above, or select
+`--case aaliens_map01_rebirth`, `--case aaliens_map01_cycles` or
+`--case rebirth_m66_reload_pause`. Evidence is retained in
+`/tmp/gddoom-rebirth-final/results.json`, with input and implementation hashes.
+The runtime simulation ID is now `gd-doom-authority-dev-20`; save version 37 and
+keyframe version 24 are unchanged. Deploy matching clients and servers.
+
 ## Remaining work
 
 GL nodes, unusual interactions beyond the fixtures, custom weapon preferences,
@@ -1093,7 +1153,7 @@ not full combat RNG parity, every map route, or large-fight performance. The map
 audit detects unknown specials; it does not detect every unsupported interaction.
 
 These changes advance the multiplayer simulation ID to
-`gd-doom-authority-dev-19`. Deploy matching clients and servers. Sector identities
+`gd-doom-authority-dev-20`. Deploy matching clients and servers. Sector identities
 extend the sound-event schema. Explicit ceiling ownership and retained doors extend the mover schema; displaced ceilings
 remain in the ordered mover state. Save version 37 reads versions 34–36;
 keyframe version 24 reads versions 21–23. Older formats cannot preserve the

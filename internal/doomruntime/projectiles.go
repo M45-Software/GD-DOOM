@@ -1631,8 +1631,8 @@ func (g *game) tickProjectileSpecial(p *projectile) {
 	if p.kind != projectileTracer {
 		return
 	}
-	// DSDA uses gametic minus basetic, including across maps and saves.
-	// The demo command cursor is absent in live play and includes paused tics.
+	// DSDA uses gametic minus the current level basetic, saved with RNG.
+	// The demo cursor is absent in live play and does not reset on rebirth.
 	if doomrand.LogicTic()&3 != 0 {
 		return
 	}

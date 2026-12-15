@@ -58,11 +58,24 @@ def coverage(path, name):
             checks.update(rejected=not raised,stays_dead=all(m[8]<=0 for m in flat if m[0]==2))
     if name=='vile_occluded':
         checks.update(no_target=(3,0) not in targets,no_fire=not any(m[0]==4 for m in flat))
-    if name=='aaliens_map01':
+    if name.startswith('aaliens_map01'):
         checks.update(monsters_awake=any(m[0] in [1,2,5,11,12,21] and m[11] for m in flat),
                       monster_damaged=any(m[0] in [1,2,5,11,12,21] and m[8]<=0 for m in flat),
                       player_dies=min(health)==0,cyber_rockets=any(m[0]==33 for m in flat),
                       gameplay_rng_advanced=rows[0]['seeds']!=rows[-1]['seeds'])
+    if name.startswith('rebirth_') or name in ['aaliens_map01_rebirth','aaliens_map01_cycles']:
+        resets=[i for i in range(1,len(rows)) if int(rows[i]['leveltime'])<int(rows[i-1]['leveltime'])]
+        checks.update(reborn=any(int(r['playerstate'])==2 for r in rows),
+                      reloaded=bool(resets),phase_reset=all(int(rows[i]['logic'])==1 for i in resets),
+                      streams_continue=all(rows[i]['seeds']!=rows[0]['seeds'] for i in resets))
+        if name.startswith('rebirth_'):
+            checks.update(pickups=any(int(r['weapons'])&4 and int(r['keys'])&1 and int(r['backpack']) for r in rows),
+                          inventory_reset=all(rows[i]['weapons']=='3' and rows[i]['keys']=='0' and rows[i]['backpack']=='0' and rows[i]['ammo']=='50' and rows[i]['shells']=='0' for i in resets),
+                          repeated_reloads=len(resets)>=2)
+        if name=='aaliens_map01_cycles':
+            checks['repeated_combat']=len(resets)>=2 and sum(1 for i in range(1,len(rows)) if int(rows[i]['health'])==0 and int(rows[i-1]['health'])>0)>=3
+        if name.endswith('_reload_pause'):
+            checks['paused_after_reload']=any(i in resets and rows[i]['leveltime']=='0' and rows[i+1]['leveltime']=='1' for i in resets if i+1<len(rows))
     return dict(passed=all(checks.values()),checks=checks)
 
 
@@ -88,13 +101,16 @@ def main():
         'vile_occluded':(64,[(-320,-48,0,1,7),(256,-48,180,64,7)],dict(attack=False)),
     }
     scenes += [(name,typ,1993,1,settings.get('attack',True)) for name,(typ,things,settings) in extra.items()]
-    known={c[0] for c in scenes}|{'aaliens_map01'}
-    scenes.append(('aaliens_map01',0,1993,1,True))
+    restart={f'rebirth_m{typ}_i{insurance}_s{seed}':(typ,seed,insurance,'delayed') for typ in [66,64] for insurance in [0,1] for seed in [0,1993]}
+    restart.update({f'rebirth_m{typ}_{mode}':(typ,1993,1,mode) for typ in [66,64] for mode in ['held','paused','lethal_use','reload_pause']})
+    scenes += [(name,typ,seed,insurance,False) for name,(typ,seed,insurance,mode) in restart.items()]
+    known={c[0] for c in scenes}|{'aaliens_map01','aaliens_map01_rebirth','aaliens_map01_cycles'}
+    scenes += [('aaliens_map01',0,1993,1,True),('aaliens_map01_rebirth',0,1993,1,True),('aaliens_map01_cycles',0,1993,1,True)]
     if args.case and set(args.case)-known:p.error('unknown case')
     for name,typ,seed,insurance,attack in scenes:
         if args.case and name not in args.case:continue
         folder=out/name;folder.mkdir(exist_ok=True);pwad=folder/'combat.wad'
-        if name=='aaliens_map01':
+        if name.startswith('aaliens_map01'):
             if args.aaliens:pwad=args.aaliens.resolve()
             else:
                 from verify_boom_demos import fetch,WADS
@@ -102,18 +118,31 @@ def main():
         else:
             fixture(pwad,typ)
             if name in extra:arrange(pwad,extra[name][1],blocked=name=='vile_occluded',raised=name=='revenant_raised')
+            if name in restart:arrange(pwad,[(-256,-48,0,1,7),(0,-48,180,typ,7),(-254,-48,0,2001,7),(-254,-48,0,8,7),(-254,-48,0,5,7)])
         merged=folder/'merged.wad';merge_wads([args.iwad.resolve(),pwad],merged)
+        env.pop('GD_RNG_REBIRTH',None)
+        if name in ['aaliens_map01_rebirth','aaliens_map01_cycles'] or name in restart:env['GD_RNG_REBIRTH']='1'
         env.pop('GD_RNG_CRUSHED_CORPSE',None)
         if name.startswith('vile_crushed'):env['GD_RNG_CRUSHED_CORPSE']='1'
-        tics=1000 if name in extra else 350
+        tics=1600 if name in restart else 1000 if name in extra else 350
         settings=dict(extra[name][2]) if name in extra else dict(attack=attack)
+        if name in restart:settings=dict(attack=False,forward=1)
         lmp=folder/'combat.lmp';demo(lmp,seed,insurance,tics=tics,**settings)
+        if name in restart:
+            data=bytearray(lmp.read_bytes());mode=restart[name][3]
+            for tic in range(tics):
+                buttons=2 if mode=='held' or tic in [350,700,1050,1400] else 0
+                if mode=='paused' and tic in [300,310,350,351,352,353]:buttons=129
+                if mode=='lethal_use' and 250<=tic<380:buttons=2
+                if mode=='reload_pause' and tic in [351,352,701,702,1051,1052,1401,1402]:buttons=129
+                data[109+tic*4+3]=buttons
+            lmp.write_bytes(data)
         if name=='revenant_dodge':
             data=bytearray(lmp.read_bytes())
             for tic in range(tics):
                 data[109+tic*4+1]=(25 if 50<=tic<70 else -25 if 120<=tic<140 else 0)&255
             lmp.write_bytes(data)
-        if name=='aaliens_map01':
+        if name.startswith('aaliens_map01'):
             from verify_boom_demos import fetch,CASES
             item=next(c for c in CASES if c[0]=='aa01o023')
             route=fetch(out,'aa01o023.zip',item[3],item[4],item[5]).read_bytes()
@@ -122,7 +151,9 @@ def main():
                 if route[offset]==128:break
                 cmd=bytearray(route[offset:offset+4]);cmd[3]|=1;commands+=cmd
             # Bound this opening combat encounter before the route's death/restart use.
-            commands=commands[:500*4]
+            if name=='aaliens_map01_cycles':commands=(commands[:500*4]+bytes([0,0,0,2]))*3+commands[:500*4]
+            elif name=='aaliens_map01':commands=commands[:500*4]
+            else:commands+=bytes([0,0,0,1])*350
             tics=len(commands)//4
             lmp.write_bytes(lmp.read_bytes()[:109]+commands+b'\x80')
         run(['xvfb-run','-a','go','test','-tags','integration','./internal/doomruntime','-run','^TestBoomRNGDemoCapture$','-count=1'],folder/'gd.log',dict(env,GD_RNG_COMBAT_ONLY="1",GD_RNG_DEMO=str(lmp),GD_RNG_WAD=str(merged),GD_RNG_OUT=str(folder/'gd.csv')))
@@ -142,7 +173,7 @@ def main():
     core=exe.parent.parent/'reference-source/src'
     for name in ['p_enemy.c','p_mobj.c','p_inter.c','p_map.c','p_user.c','m_random.c']:
         if (core/name).exists():result['metadata']['reference_core/'+name]=digest(core/name)
-    result['scope']='Real Boom demos with full monster thinkers. Every tic compares player physics, health, ammo, eye height, ordered monsters/missiles/effects, targeting presence/type, chase memory, body bounds/support and all gameplay RNG seeds. Static decoration, player/pickup animation, cosmetic misc RNG and target identity among same-type actors are excluded. Crushed-corpse cases use an explicitly prepared initial corpse and normal live resurrection. Ancient Aliens uses the first 500 tics of the pinned aa01o023 movement route with monsters enabled and attack held; it covers the opening encounter through player death, not map completion, rebirth or arbitrary combat demos.'
+    result['scope']='Real Boom demos with full monster thinkers. Every tic compares player physics, health, ammo, eye height, ordered monsters/missiles/effects, targeting presence/type, chase memory, body bounds/support and all gameplay RNG seeds. Static decoration, player/pickup animation, cosmetic misc RNG and target identity among same-type actors are excluded. Crushed-corpse cases use an explicitly prepared initial corpse and normal live resurrection. Ancient Aliens reuses the pinned aa01o023 movement route with monsters enabled and attack held: a 500-tic opening, an 1860-tic extended route with rebirth and a 2003-tic four-encounter loop. Rebirth traces also compare leveltime, playerstate, Boom phase, weapons/keys/backpack, all ammo and weapon state/countdown. Coverage verifies deaths, reloads, inventory reset and continued streams. These are bounded combat/rebirth demos, not map completion, same-type target identity, cosmetic weapon bob or arbitrary combat-demo parity.'
     (out/'results.json').write_text(json.dumps(result,indent=2)+'\n')
     if not result['passed']:raise SystemExit(1)
 if __name__=='__main__':main()

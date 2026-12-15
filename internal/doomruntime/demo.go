@@ -2,6 +2,7 @@ package doomruntime
 
 import (
 	"gddoom/internal/demo"
+	"gddoom/internal/doomrand"
 	"gddoom/internal/mapdata"
 	"strings"
 )
@@ -35,6 +36,11 @@ func (g *game) applyRecordedDemoPause(tc DemoTic) {
 }
 
 func (g *game) tickPausedDemoStatusWidgets() {
+	// Recorded pause commands stop P_Ticker, but not G_Ticker's Boom clock.
+	// No gameplay random numbers are drawn until the world resumes.
+	if doomrand.Capture().Boom {
+		doomrand.AdvanceLogicTic()
+	}
 	// ST_Ticker still advances face state and M_Random while P_PlayerThink
 	// is paused. Damage/bonus decay belongs to the skipped player thinker.
 	damage, bonus := g.statusDamageCount, g.statusBonusCount

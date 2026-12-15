@@ -85,7 +85,12 @@ func TestBoomRNGDemoCapture(t *testing.T) {
 	defer f.Close()
 	out := bufio.NewWriter(f)
 	defer out.Flush()
-	fmt.Fprintln(out, "tic,x,y,z,angle,momx,momy,momz,health,armor,ammo,viewz,playindex,mobjs,seeds")
+	rebirth := os.Getenv("GD_RNG_REBIRTH") != ""
+	fmt.Fprint(out, "tic,x,y,z,angle,momx,momy,momz,health,armor,ammo,viewz,playindex,mobjs,seeds")
+	if rebirth {
+		fmt.Fprint(out, ",leveltime,playerstate,logic,ready,pending,shells,cells,rockets,weaponstate,weapontics,attackdown,refire,viewheight,viewdelta,weapons,keys,backpack")
+	}
+	fmt.Fprintln(out)
 	for tic := range script.Tics {
 		if err := g.advanceDemoTic(); err != nil {
 			t.Fatal(err)
@@ -122,6 +127,35 @@ func TestBoomRNGDemoCapture(t *testing.T) {
 			if doomrand.Class(cls) != doomrand.Misc {
 				fmt.Fprintf(out, "%d;", seed)
 			}
+		}
+		if rebirth {
+			state := 0
+			if g.isDead {
+				state = 1
+			}
+			if g.playerReborn {
+				state = 2
+			}
+			pending := 10
+			if g.inventory.PendingWeapon != 0 {
+				pending = demoTraceWeaponID(g.inventory.PendingWeapon)
+			}
+			fmt.Fprintf(out, ",%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", g.worldTic, state, s.LogicTic, demoTraceWeaponID(g.inventory.ReadyWeapon), pending, g.stats.Shells, g.stats.Cells, g.stats.Rockets, weaponDoomStateID(g.weaponState), g.weaponStateTics, boolToInt(g.weaponAttackDown), boolToInt(g.weaponRefire), g.p.viewHeight, g.p.deltaViewHeight)
+			weapons, keys := 0, 0
+			for i, id := range []weaponID{weaponFist, weaponPistol, weaponShotgun, weaponChaingun, weaponRocketLauncher, weaponPlasma, weaponBFG, weaponChainsaw, weaponSuperShotgun} {
+				if g.weaponOwned(id) {
+					weapons |= 1 << i
+				}
+			}
+			for i := 0; i < 3; i++ {
+				if g.inventory.CardKeys[i] {
+					keys |= 1 << i
+				}
+				if g.inventory.SkullKeys[i] {
+					keys |= 1 << (i + 3)
+				}
+			}
+			fmt.Fprintf(out, ",%d,%d,%d", weapons, keys, boolToInt(g.inventory.Backpack))
 		}
 		fmt.Fprintln(out)
 	}

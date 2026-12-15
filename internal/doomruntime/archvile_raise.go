@@ -76,12 +76,13 @@ func (g *game) archvileTryRaiseCorpse(vileIdx int) bool {
 		// PIT_VileCheck stops corpse thrust before testing its position. The
 		// Boom tests the restored body's radius; vanilla tests the old corpse
 		// bounds, including zero-sized crusher gibs. Neither checks headroom.
+		// The Boom fit check temporarily restores MF_SOLID as well.
 		g.thingMomX[i], g.thingMomY[i] = 0, 0
 		radius := g.thingCurrentRadius(i, th)
 		if g.boomMomentumDropoff {
 			radius = thingTypeRadius(th.Type)
 		}
-		_, _, _, fits := g.checkPositionForActor(cx, cy, radius, true, i, true)
+		_, _, _, fits := g.checkPositionForActorWithThingPolicy(cx, cy, radius, true, i, true, false)
 		if !fits {
 			return true
 		}

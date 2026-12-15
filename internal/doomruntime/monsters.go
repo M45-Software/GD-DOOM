@@ -5442,7 +5442,7 @@ func (g *game) probeMonsterMoveWithDropoff(i int, typ int16, x, y int64, allowDr
 			return result
 		}
 	}
-	tmfloor, tmceil, tmdrop, checkPosOK := g.checkPositionForActorWithPickupTouch(x, y, g.thingCurrentRadius(i, g.m.Things[i]), !isVoodooDollType(typ), i, true, false, isVoodooDollType(typ))
+	tmfloor, tmceil, tmdrop, checkPosOK := g.checkPositionForActorWithPickupTouch(x, y, g.thingCurrentRadius(i, g.m.Things[i]), !isVoodooDollType(typ), i, true, g.boomNonSolidCorpse(i), isVoodooDollType(typ))
 	probeLines := make([]int, 0)
 	if base := g.probeSpecialLinesForMover(i); len(base) > 0 {
 		probeLines = append(probeLines, base...)

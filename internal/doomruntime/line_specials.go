@@ -656,6 +656,7 @@ func (g *game) heightClipThing(i int, th mapdata.Thing) bool {
 	// P_ThingHeightClip checks the current position of every non-player
 	// object. Even pickups and corpses collide with the player's solid body
 	// and ML_BLOCKMONSTERS lines; an early rejection leaves subsector support.
+	// Boom non-solid corpses ignore actor blocking, as in PIT_CheckThing.
 	var tmfloor, tmceil int64
 	slammed := false
 	if i < len(g.thingSkullFly) && g.thingSkullFly[i] {

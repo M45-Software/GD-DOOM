@@ -960,8 +960,15 @@ func (g *game) checkPositionForWithPickupTouch(x, y int64, blockMonsterLines boo
 	return g.checkPositionForActorWithPickupTouch(x, y, radius, blockMonsterLines, -1, false, false, touchPickups)
 }
 
+// Boom PIT_CheckThing only lets solid movers collide with solid actors.
+// A_Fall clears solidity before a corpse finishes sliding to rest.
+func (g *game) boomNonSolidCorpse(i int) bool {
+	return g.boomMomentumDropoff && g.m != nil && i >= 0 && i < len(g.m.Things) &&
+		isMonster(g.m.Things[i].Type) && i < len(g.thingDead) && g.thingDead[i] && !g.monsterCorpseBlocksMovement(i)
+}
+
 func (g *game) checkPositionForActor(x, y, radius int64, blockMonsterLines bool, moverThingIdx int, moverIsMonster bool) (int64, int64, int64, bool) {
-	return g.checkPositionForActorWithPickupTouch(x, y, radius, blockMonsterLines, moverThingIdx, moverIsMonster, false, false)
+	return g.checkPositionForActorWithPickupTouch(x, y, radius, blockMonsterLines, moverThingIdx, moverIsMonster, g.boomNonSolidCorpse(moverThingIdx), false)
 }
 
 func (g *game) checkPositionForActorWithThingPolicy(x, y, radius int64, blockMonsterLines bool, moverThingIdx int, moverIsMonster bool, skipThingBlock bool) (int64, int64, int64, bool) {
