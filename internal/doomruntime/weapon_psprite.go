@@ -473,7 +473,8 @@ func weaponReadySpriteName(id weaponID, worldTic int) string {
 }
 
 func (g *game) weaponSpriteName() string {
-	return g.weaponSpriteNameForState(g.weaponState)
+	state, _ := g.displayedWeaponStates()
+	return g.weaponSpriteNameForState(state)
 }
 
 func (g *game) weaponSpriteNameForState(state weaponPspriteState) string {
@@ -493,7 +494,8 @@ func (g *game) weaponSpriteNameForState(state weaponPspriteState) string {
 }
 
 func (g *game) weaponFlashSpriteName() string {
-	return g.weaponFlashSpriteNameForState(g.weaponFlashState)
+	_, flash := g.displayedWeaponStates()
+	return g.weaponFlashSpriteNameForState(flash)
 }
 
 func (g *game) weaponFlashSpriteNameForState(state weaponPspriteState) string {
@@ -526,9 +528,10 @@ func (g *game) renderWeaponOverlayState() (string, string, string, string, float
 		alpha = 1
 	}
 	alpha = applyBlendShutter(alpha, weaponSpriteShutterAngle)
-	currName := g.weaponSpriteNameForState(g.weaponState)
+	state, flash := g.displayedWeaponStates()
+	currName := g.weaponSpriteNameForState(state)
 	prevName := g.weaponSpriteNameForState(g.prevWeaponState)
-	currFlash := g.weaponFlashSpriteNameForState(g.weaponFlashState)
+	currFlash := g.weaponFlashSpriteNameForState(flash)
 	prevFlash := g.weaponFlashSpriteNameForState(g.prevWeaponFlashState)
 	if alpha >= 1 {
 		return currName, "", currFlash, "", g.weaponPresentationY(g.weaponPSpriteY, g.weaponPose), 1

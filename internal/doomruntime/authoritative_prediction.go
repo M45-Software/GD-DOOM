@@ -20,25 +20,27 @@ var (
 // ClientPrediction owns local movement history on the client's game goroutine.
 // Networking delivers decoded envelopes; it never invokes this concurrently
 // with rendering or input. Prediction keeps the authoritative world frozen and
-// changes only the local body/view. Weapons, pickups, damage, triggers, and AI
-// remain server-owned and are never replayed.
+// changes only the local body/view and weapon presentation. Weapon effects on
+// the world, pickups, damage, triggers, and AI remain server-owned.
 type ClientPrediction struct {
-	g                 *game
-	epoch             uint64
-	viewer            byte
-	ready             bool
-	snapshotID        uint32
-	authoritativeTic  uint32
-	predictedTic      uint32
-	generation        uint32
-	movementEpoch     uint32
-	soundCursor       uint64
-	history           []netgame.Input
-	lastInput         netgame.Input
-	hasInput          bool
-	renderCorrection  predictionRenderCorrection
-	renderEyeOffset   float64
-	supportCorrection predictionSupportCorrection
+	g                     *game
+	epoch                 uint64
+	viewer                byte
+	ready                 bool
+	snapshotID            uint32
+	authoritativeTic      uint32
+	predictedTic          uint32
+	generation            uint32
+	movementEpoch         uint32
+	soundCursor           uint64
+	history               []netgame.Input
+	lastInput             netgame.Input
+	hasInput              bool
+	renderCorrection      predictionRenderCorrection
+	renderEyeOffset       float64
+	supportCorrection     predictionSupportCorrection
+	weaponPresentation    authorityWeaponPresentation
+	predictedWeaponSounds []authorityPredictedWeaponSound
 }
 
 const predictionCorrectionDuration = 100 * time.Millisecond
@@ -199,6 +201,7 @@ func (p *ClientPrediction) Predict(input netgame.Input) error {
 	p.replayTo(input)
 	p.queueSupportTransition(previousSupport, p.g.authorityPlayerSupport())
 	p.g.State.SetCamera(float64(p.g.p.x)/fracUnit, float64(p.g.p.y)/fracUnit)
+	p.updateWeaponPresentation(input.Tick)
 	return nil
 }
 
@@ -293,6 +296,10 @@ func (p *ClientPrediction) reconcileAt(snapshot netgame.Snapshot, now time.Time)
 		p.g.markSimUpdate(now)
 	}
 	p.applyAuthoritySounds(r, wasReady)
+	p.predictedWeaponSounds = slices.DeleteFunc(p.predictedWeaponSounds, func(sound authorityPredictedWeaponSound) bool {
+		return discontinuity || sound.tic <= snapshot.Tick
+	})
+	p.updateWeaponPresentation(0)
 	return true, nil
 }
 

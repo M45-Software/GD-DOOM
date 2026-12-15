@@ -83,7 +83,7 @@ func (p *ClientPrediction) applyAuthoritySounds(r authorityReplica, hadBaseline 
 	} // late joins establish a cursor without an old burst
 	var pending []authoritySoundEvent
 	for _, event := range r.Sounds {
-		if event.ID <= previous || r.Tic-event.Tick > authorityEventPlaybackTics {
+		if event.ID <= previous || r.Tic-event.Tick > authorityEventPlaybackTics || p.alreadyPlayedWeaponSound(event) {
 			continue
 		}
 		pending = append(pending, event)

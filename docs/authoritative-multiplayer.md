@@ -420,8 +420,11 @@ repeated host samples, catch-up commands, sensitivity, inversion and correction
 without duplicate turning. In Source Port mode the local camera previews
 sampled mouse yaw between command ticks while standing still, with the same
 quantization as the next command. When walking, position and yaw use the same
-interpolation phase. The current local weapon frame is shown as soon as its server
-snapshot is applied. The server still owns shots, damage, and door activation.
+interpolation phase. The local client predicts ranged weapon frames, muzzle
+flashes, and firing sounds from queued commands. Prediction follows the normal
+weapon timing and does not change ammo, create projectiles, or award hits.
+An authoritative sound that matches a predicted sound is played once. The
+server still owns combat outcomes, weapon switches, and door activation.
 
 Multiplayer input and snapshots are pumped on every 140 Hz host update; the
 classic 35 Hz session/menu gate must not gate the network movement clock again.
