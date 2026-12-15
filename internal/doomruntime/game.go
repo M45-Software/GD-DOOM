@@ -19820,6 +19820,9 @@ func (g *game) renderCameraAngle(alpha float64) uint32 {
 	if g == nil {
 		return 0
 	}
+	if angle, ok := g.authorityImmediateMouseYaw(); ok {
+		return angle
+	}
 	angle := lerpAngle(g.prevAngle, g.p.angle, alpha)
 	if g.opts.SmoothCameraYaw {
 		angle = interpolateCameraAngle(g.prevPrevAngle, g.prevAngle, g.p.angle, alpha)

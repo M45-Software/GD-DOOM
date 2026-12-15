@@ -191,3 +191,23 @@ func TestServerPingsDoNotKeepInactivePlayerAlive(t *testing.T) {
 		t.Fatalf("closed before bidirectional probes/deadline: pings=%d pongs=%d tic=%d", pings, pongs, lastTick)
 	}
 }
+
+func TestCommandRTTBudgetUsesExistingMarginOnStableLinks(t *testing.T) {
+	start := time.Unix(100, 0)
+	client := &Client{latency: latencyProbe{roundTrip: 60 * time.Millisecond}}
+	probe := &client.latency
+	for i, rtt := range []time.Duration{62 * time.Millisecond, 58 * time.Millisecond, 61 * time.Millisecond} {
+		now := start.Add(time.Duration(i) * time.Second)
+		ping, _ := probe.begin(now)
+		probe.receive(Pong{Nonce: ping.Nonce}, now.Add(rtt))
+	}
+	if got, want := client.InputRoundTripTime(), client.RoundTripTime(); got != want {
+		t.Fatalf("stable RTT budget = %s, want %s", got, want)
+	}
+	now := start.Add(3 * time.Second)
+	ping, _ := probe.begin(now)
+	probe.receive(Pong{Nonce: ping.Nonce}, now.Add(160*time.Millisecond))
+	if budget, latency := client.InputRoundTripTime(), client.RoundTripTime(); budget <= latency {
+		t.Fatalf("variable RTT budget %s did not allow for jitter above %s", budget, latency)
+	}
+}

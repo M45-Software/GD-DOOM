@@ -164,6 +164,14 @@ func (c *ReconnectingClient) RoundTripTime() time.Duration {
 	return active.RoundTripTime()
 }
 
+func (c *ReconnectingClient) InputRoundTripTime() time.Duration {
+	active := c.current()
+	if active == nil {
+		return 0
+	}
+	return active.InputRoundTripTime()
+}
+
 func (c *ReconnectingClient) FollowPlayer(id byte) error {
 	active := c.current()
 	if active == nil {

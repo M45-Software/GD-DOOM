@@ -417,7 +417,10 @@ no gameplay input as appropriate. Short fire presses are retained until the next
 command so a tap between command ticks still reaches the server. Regression
 tests cover startup suppression,
 repeated host samples, catch-up commands, sensitivity, inversion and correction
-without duplicate turning.
+without duplicate turning. In Source Port mode the local camera previews
+sampled mouse yaw between command ticks, with the same quantization as the
+next command. The current local weapon frame is shown as soon as its server
+snapshot is applied. The server still owns shots, damage, and door activation.
 
 Multiplayer input and snapshots are pumped on every 140 Hz host update; the
 classic 35 Hz session/menu gate must not gate the network movement clock again.
@@ -425,11 +428,11 @@ The server remains fixed at 35 Hz. The client's command clock adjusts by at most
 5% to recover latency lead, with contiguous input tics during ordinary play.
 It preserves fractional interpolation phase when the rate changes, and delayed
 snapshots cannot rewind its server-clock estimate. A new baseline can re-anchor
-the schedule after a stall overtakes prediction. The server advertises a
-two-tic base command lead by default. The client still allows for measured RTT
-and adds a scheduling margin. Operators can restore the previous three-tic
-base with `gdserver -input-lead 3`. Before each simulation step, the server
-processes the input batches already in its bounded queue.
+the schedule after a stall overtakes prediction. The client schedules for
+measured round-trip delay with a one-tic scheduling margin. RTT variation can
+enlarge that margin. The server adds no fixed lead by default. Operators can
+add two tics of buffering with `gdserver -input-lead 2`. Before each simulation
+step, the server processes the input batches already in its bounded queue.
 
 Client rendering keeps its movement clock and interpolation endpoints across
 matching snapshots. Receiving a baseline does not restart camera interpolation;

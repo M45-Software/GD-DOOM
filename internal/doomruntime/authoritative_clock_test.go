@@ -12,7 +12,7 @@ import (
 )
 
 func TestAuthorityCommandClockKeepsInputsContiguousAcrossLatencyChanges(t *testing.T) {
-	t.Run("two-tic default", func(t *testing.T) { testAuthorityCommandClockThroughJitter(t, 2) })
+	t.Run("zero extra lead", func(t *testing.T) { testAuthorityCommandClockThroughJitter(t, 0) })
 	t.Run("three-tic override", func(t *testing.T) { testAuthorityCommandClockThroughJitter(t, 3) })
 }
 

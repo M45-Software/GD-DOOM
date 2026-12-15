@@ -64,7 +64,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	fragLimit := fs.Int("frag-limit", 20, "deathmatch frag limit, 0 disables")
 	timeLimit := fs.Uint("time-limit", 0, "deathmatch time limit in seconds, 0 disables")
 	players := fs.Int("players", 4, "maximum active players, 1..4")
-	inputLead := fs.Uint("input-lead", 2, "base client command lead in server ticks, 0..35; clients also allow for RTT")
+	inputLead := fs.Uint("input-lead", 0, "extra client command lead in server ticks, 0..35; clients already allow for RTT and jitter")
 	snapshotInterval := fs.Uint("snapshot-interval", 1, "server ticks between world updates, 1..35; default sends every tick for lower latency")
 	rotationFlag := fs.String("rotation", "", "explicit comma-separated deathmatch map rotation; otherwise follows normal/secret map progression")
 	if err := fs.Parse(args); err != nil {

@@ -458,6 +458,12 @@ func TestRenderWeaponOverlayState_InterpolatesSourcePortPsprite(t *testing.T) {
 	if alpha != 0.5 {
 		t.Fatalf("alpha=%v want 0.5", alpha)
 	}
+
+	g.clientPrediction = &ClientPrediction{}
+	name, prevName, flash, prevFlash, y, alpha = g.renderWeaponOverlayState()
+	if name != "PISGB0" || flash != "PISFA0" || prevName != "" || prevFlash != "" || y != 36 || alpha != 1 {
+		t.Fatalf("confirmed weapon frame was delayed: %q %q %q %q y=%v alpha=%v", name, prevName, flash, prevFlash, y, alpha)
+	}
 }
 
 func TestRenderWeaponOverlayState_KeepsPrevBaseWhenOnlyFlashChanges(t *testing.T) {

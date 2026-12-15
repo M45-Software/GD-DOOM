@@ -221,3 +221,28 @@ func TestAuthorityFirePressSurvivesUntilNextCommand(t *testing.T) {
 		}
 	}
 }
+
+func TestAuthorityMouseShowsPendingYawBeforeSendingCommand(t *testing.T) {
+	a, g, client := authorityClientTestWorld(t, 0)
+	g.opts.MouseLook, g.opts.SourcePortMode, g.opts.SmoothCameraYaw = true, true, true
+	g.mouseLookSuppressTicks = 0
+	client.snapshots = []netgame.Snapshot{predictionSnapshot(t, a, 1, netgame.InputAck{})}
+	now := time.Unix(100, 0)
+	authorityMouseFrame(t, g, now, 100, g.buildAuthoritativeClientTic)
+	before := g.p.angle
+
+	early := now.Add(12 * time.Millisecond)
+	authorityMouseFrame(t, g, early, 111, g.buildAuthoritativeClientTic)
+	g.prepareRenderStateAt(early)
+	preview := g.renderAngle
+	if preview == before || g.p.angle != before || len(client.sent) != 1 {
+		t.Fatalf("between-tic yaw: render=%x body=%x original=%x commands=%d", preview, g.p.angle, before, len(client.sent))
+	}
+
+	due := now.Add(30 * time.Millisecond)
+	authorityMouseFrame(t, g, due, 111, g.buildAuthoritativeClientTic)
+	g.prepareRenderStateAt(due)
+	if len(client.sent) != 2 || g.renderAngle != preview || g.p.angle != preview {
+		t.Fatalf("command changed the preview: render=%x body=%x preview=%x commands=%d", g.renderAngle, g.p.angle, preview, len(client.sent))
+	}
+}

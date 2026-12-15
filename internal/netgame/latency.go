@@ -19,6 +19,7 @@ type latencyProbe struct {
 	pending   uint64
 	sent      time.Time
 	roundTrip time.Duration
+	variation time.Duration
 }
 
 // Server probes run once per second. Permit a small burst for delayed replies,
@@ -74,6 +75,11 @@ func (p *latencyProbe) receive(pong Pong, now time.Time) {
 	if p.roundTrip == 0 {
 		p.roundTrip = sample
 	} else {
+		deviation := sample - p.roundTrip
+		if deviation < 0 {
+			deviation = -deviation
+		}
+		p.variation = (p.variation*3 + deviation) / 4
 		p.roundTrip = (p.roundTrip*7 + sample) / 8
 	}
 }
@@ -84,4 +90,13 @@ func (c *Client) RoundTripTime() time.Duration {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.latency.roundTrip
+}
+
+// InputRoundTripTime budgets additional time only when measured RTT variation
+// exceeds the command scheduler's existing one-tic margin.
+func (c *Client) InputRoundTripTime() time.Duration {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	extra := max(time.Duration(0), 2*c.latency.variation-time.Second/TickRate)
+	return clampRoundTrip(c.latency.roundTrip + extra)
 }

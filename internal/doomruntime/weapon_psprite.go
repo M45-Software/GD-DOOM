@@ -534,6 +534,11 @@ func (g *game) renderWeaponOverlayState() (string, string, string, string, float
 		return currName, "", currFlash, "", g.weaponPresentationY(g.weaponPSpriteY, g.weaponPose), 1
 	}
 	y := lerp(g.weaponPresentationY(g.prevWeaponPSpriteY, g.prevWeaponPose), g.weaponPresentationY(g.weaponPSpriteY, g.weaponPose), alpha)
+	if g.clientPrediction != nil {
+		// The local player has already waited for the authoritative weapon
+		// frame. Present it on receipt while preserving smooth weapon bob.
+		return currName, "", currFlash, "", y, 1
+	}
 	if prevName == currName && prevFlash == currFlash {
 		prevName = ""
 		prevFlash = ""

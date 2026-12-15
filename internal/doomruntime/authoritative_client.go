@@ -15,6 +15,7 @@ import (
 
 type authorityClientUpdateState struct {
 	mouseTurnPending int64
+	mouseTurnApplied bool
 	firePending      bool
 	scoreboardHeld   bool
 	networkHUD       authorityNetworkHUDCache
@@ -216,6 +217,9 @@ func (g *game) updateAuthoritativeClientAt(now time.Time, sample func() demo.Tic
 	}
 	target := g.authorityInputTarget(now)
 	horizon := uint64(p.AuthoritativeTic()) + netgame.TickRate
+	if target > horizon {
+		g.clearAuthoritativeInputIntent()
+	}
 	if stepped || (budget == 0 && target <= horizon && uint64(p.PredictedTic()) < horizon) {
 		// Gently recover the negotiated lead without inserting empty input
 		// slots. A one-tic dead band ignores packet arrival phase; the maximum
@@ -256,7 +260,9 @@ func (g *game) updateAuthoritativeClientAt(now time.Time, sample func() demo.Tic
 func (g *game) authorityInputTarget(now time.Time) uint64 {
 	client := g.opts.AuthorityClient
 	var rtt time.Duration
-	if latency, ok := client.(interface{ RoundTripTime() time.Duration }); ok {
+	if latency, ok := client.(interface{ InputRoundTripTime() time.Duration }); ok {
+		rtt = latency.InputRoundTripTime()
+	} else if latency, ok := client.(interface{ RoundTripTime() time.Duration }); ok {
 		rtt = latency.RoundTripTime()
 	}
 	if rtt < 0 {
@@ -382,6 +388,7 @@ func (g *game) buildAuthoritativeClientTic() demo.Tic {
 		fire = fire || g.input.touchRightY < -0.65
 		use = use || g.input.touchRightY > 0.65
 	}
+	g.clientUpdate.mouseTurnApplied = g.opts.MouseLook && g.clientUpdate.mouseTurnPending/fracUnit != 0
 	if g.opts.MouseLook {
 		cmd.turnRaw += g.clientUpdate.mouseTurnPending
 	}
@@ -404,7 +411,7 @@ func (g *game) buildAuthoritativeClientTic() demo.Tic {
 func (g *game) clearAuthoritativeInputIntent() {
 	g.pendingUse, g.clientUpdate.firePending, g.mouseLookSet = false, false, false
 	g.demoWeaponSlot, g.clientUpdate.turnHeld = 0, 0
-	g.input.mouseTurnRawAccum, g.clientUpdate.mouseTurnPending = 0, 0
+	g.input.mouseTurnRawAccum, g.clientUpdate.mouseTurnPending, g.clientUpdate.mouseTurnApplied = 0, 0, false
 }
 
 // The host clears sampled input after every Update, while network commands are
@@ -418,12 +425,12 @@ func (g *game) captureAuthoritativeMouseInput(active bool) {
 	}
 	if !g.opts.MouseLook {
 		g.mouseLookSet = false
-		g.input.mouseTurnRawAccum, g.clientUpdate.mouseTurnPending = 0, 0
+		g.input.mouseTurnRawAccum, g.clientUpdate.mouseTurnPending, g.clientUpdate.mouseTurnApplied = 0, 0, false
 		return
 	}
 	if g.mouseLookSuppressTicks > 0 {
 		g.mouseLookSuppressTicks--
-		g.input.mouseTurnRawAccum, g.clientUpdate.mouseTurnPending = 0, 0
+		g.input.mouseTurnRawAccum, g.clientUpdate.mouseTurnPending, g.clientUpdate.mouseTurnApplied = 0, 0, false
 		return
 	}
 	// A command represents at most a signed half-turn; bounding pending input
@@ -446,11 +453,26 @@ func (g *game) captureAuthoritativeMouseInput(active bool) {
 func (g *game) toggleAuthoritativeMouseLook() {
 	g.opts.MouseLook = !g.opts.MouseLook
 	g.mouseLookSet = false
-	g.input.mouseTurnRawAccum, g.clientUpdate.mouseTurnPending = 0, 0
+	g.input.mouseTurnRawAccum, g.clientUpdate.mouseTurnPending, g.clientUpdate.mouseTurnApplied = 0, 0, false
 	label := "Mouse Look OFF"
 	if g.opts.MouseLook {
 		label = "Mouse Look ON"
 		g.mouseLookSuppressTicks = detailMouseSuppressTicks
 	}
 	g.setHUDMessage(label, 70)
+}
+
+func (g *game) authorityImmediateMouseYaw() (uint32, bool) {
+	p := g.clientPrediction
+	if p == nil || !p.Ready() || !g.opts.SourcePortMode || !g.opts.MouseLook ||
+		g.isDead || g.p.reactionTime > 0 || g.p.justAttacked {
+		return 0, false
+	}
+	// Match command quantization so clearing the pending delta when its
+	// command is predicted does not undo visible rotation.
+	pending := g.clientUpdate.mouseTurnPending / fracUnit * fracUnit
+	if pending == 0 && !g.clientUpdate.mouseTurnApplied {
+		return 0, false
+	}
+	return g.p.angle + uint32(pending), true
 }
