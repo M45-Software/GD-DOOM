@@ -193,3 +193,31 @@ func TestAuthorityMouseLookToggleClearsIntentAndRestartsCapture(t *testing.T) {
 		t.Fatal("enabling mouse look did not establish safe capture baseline")
 	}
 }
+
+func TestAuthorityFirePressSurvivesUntilNextCommand(t *testing.T) {
+	a, g, client := authorityClientTestWorld(t, 0)
+	client.snapshots = []netgame.Snapshot{predictionSnapshot(t, a, 1, netgame.InputAck{})}
+	now := time.Unix(100, 0)
+	step := func(stamp time.Time) {
+		t.Helper()
+		if err := g.updateAuthoritativeClientAt(stamp, g.buildAuthoritativeClientTic); err != nil {
+			t.Fatal(err)
+		}
+	}
+	step(now)
+	g.input.touchJustPressedActions = touchActionForBinding(bindingFire)
+	g.captureAuthoritativeFireInput()
+	step(now.Add(7 * time.Millisecond))
+	g.clearSampledInput()
+	if len(client.sent) != 1 || !g.clientUpdate.firePending {
+		t.Fatal("short press was lost or consumed ahead of its command")
+	}
+	step(now.Add(30 * time.Millisecond))
+	step(now.Add(60 * time.Millisecond))
+	for index, want := range []bool{false, true, false} {
+		inputs := client.sent[index].Inputs
+		if got := inputs[len(inputs)-1].Command.Buttons&demo.ButtonAttack != 0; got != want {
+			t.Fatalf("command %d attack = %v, want %v", index, got, want)
+		}
+	}
+}

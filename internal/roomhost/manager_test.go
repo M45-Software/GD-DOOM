@@ -305,3 +305,20 @@ func TestRoomAPIValidationOriginAndIdempotency(t *testing.T) {
 		}
 	}
 }
+
+func TestWorkerLogForwardsUsageAcrossWrites(t *testing.T) {
+	var out bytes.Buffer
+	logs := workerLog{usage: &out, roomID: "example"}
+	for _, part := range []string{
+		"diagnostic only\ngd-doom-",
+		"usage event=join\n" + strings.Repeat("x", 600),
+		"gd-doom-usage event=ignored\ngd-doom-usage event=disconnect\n",
+	} {
+		if _, err := logs.Write([]byte(part)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, want := out.String(), "gd-doom-usage room=example event=join\ngd-doom-usage room=example event=disconnect\n"; got != want {
+		t.Fatalf("forwarded %q, want %q", got, want)
+	}
+}

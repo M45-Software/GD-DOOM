@@ -64,6 +64,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	fragLimit := fs.Int("frag-limit", 20, "deathmatch frag limit, 0 disables")
 	timeLimit := fs.Uint("time-limit", 0, "deathmatch time limit in seconds, 0 disables")
 	players := fs.Int("players", 4, "maximum active players, 1..4")
+	inputLead := fs.Uint("input-lead", 2, "base client command lead in server ticks, 0..35; clients also allow for RTT")
 	snapshotInterval := fs.Uint("snapshot-interval", 1, "server ticks between world updates, 1..35; default sends every tick for lower latency")
 	rotationFlag := fs.String("rotation", "", "explicit comma-separated deathmatch map rotation; otherwise follows normal/secret map progression")
 	if err := fs.Parse(args); err != nil {
@@ -74,6 +75,9 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	}
 	if fs.NArg() != 0 {
 		return fmt.Errorf("unexpected arguments: %v", fs.Args())
+	}
+	if *inputLead > netgame.TickRate {
+		return fmt.Errorf("-input-lead must be 0..%d", netgame.TickRate)
 	}
 	if *snapshotInterval < 1 || *snapshotInterval > netgame.TickRate {
 		return fmt.Errorf("-snapshot-interval must be 1..%d", netgame.TickRate)
@@ -151,12 +155,15 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if epoch == 0 {
 		epoch = 1
 	}
-	match, err := netgame.NewMatch(authority, authority, netgame.MatchConfig{Epoch: epoch, Compatibility: compat, Manifest: &manifest, ResumeGraceTicks: 30 * netgame.TickRate, PlayerLimit: *players, InputLead: 3, FutureTicks: 35, HoldTicks: 2, DisconnectTicks: netgame.TickRate * 10, SnapshotInterval: uint32(*snapshotInterval)})
+	match, err := netgame.NewMatch(authority, authority, netgame.MatchConfig{Epoch: epoch, Compatibility: compat, Manifest: &manifest, ResumeGraceTicks: 30 * netgame.TickRate, PlayerLimit: *players, InputLead: uint16(*inputLead), FutureTicks: 35, HoldTicks: 2, DisconnectTicks: netgame.TickRate * 10, SnapshotInterval: uint32(*snapshotInterval)})
 	if err != nil {
 		return err
 	}
 	server, err := netgame.NewServer(match)
 	if err != nil {
+		return err
+	}
+	if err := server.SetUsageLog(out); err != nil {
 		return err
 	}
 	var rotation []mapdata.MapName

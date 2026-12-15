@@ -209,18 +209,20 @@ func (m *Match) Submit(handle ConnectionID, batch InputBatch) error {
 	}
 	// Clone the small bounded buffer so one malformed command cannot partially
 	// alter this player's timeline before the caller handles the protocol error.
-	next := *p.input
-	next.pending = make(map[uint32]Input, len(p.input.pending)+len(batch.Inputs))
-	for tick, in := range p.input.pending {
-		next.pending[tick] = in
-	}
-	for _, in := range batch.Inputs {
-		err := next.Submit(in)
-		if err != nil && !errors.Is(err, ErrDuplicateInput) && !errors.Is(err, ErrStaleInput) {
-			return err
+	if len(batch.Inputs) != 0 {
+		next := *p.input
+		next.pending = make(map[uint32]Input, len(p.input.pending)+len(batch.Inputs))
+		for tick, in := range p.input.pending {
+			next.pending[tick] = in
 		}
+		for _, in := range batch.Inputs {
+			err := next.Submit(in)
+			if err != nil && !errors.Is(err, ErrDuplicateInput) && !errors.Is(err, ErrStaleInput) {
+				return err
+			}
+		}
+		p.input = &next
 	}
-	p.input = &next
 	p.lastActivity = m.world.Tic()
 	p.previousResumeToken = [32]byte{}
 	if batch.SnapshotAck > p.ackedSnapshot {

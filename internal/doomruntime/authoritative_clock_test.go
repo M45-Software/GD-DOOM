@@ -12,7 +12,13 @@ import (
 )
 
 func TestAuthorityCommandClockKeepsInputsContiguousAcrossLatencyChanges(t *testing.T) {
-	a, g, connection := authorityClientTestWorld(t, 3)
+	t.Run("two-tic default", func(t *testing.T) { testAuthorityCommandClockThroughJitter(t, 2) })
+	t.Run("three-tic override", func(t *testing.T) { testAuthorityCommandClockThroughJitter(t, 3) })
+}
+
+func testAuthorityCommandClockThroughJitter(t *testing.T, lead uint16) {
+	t.Helper()
+	a, g, connection := authorityClientTestWorld(t, lead)
 	g.opts.SourcePortMode = true
 	g.opts.SmoothCameraYaw = true
 	connection.rtt = 60 * time.Millisecond

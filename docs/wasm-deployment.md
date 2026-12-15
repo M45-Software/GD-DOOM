@@ -331,6 +331,21 @@ fields. Add `schema_version: 1`, `source_dirty` and `built_at` (UTC RFC3339).
 `files` maps each of the nine asset names to its SHA-256; it excludes the
 manifest itself. `build_id` must equal the value in `build-id.js`.
 
+## Multiplayer usage logs
+
+`gdserver` emits `gd-doom-usage` records after it sends a successful welcome
+and when that connection ends. Failed handshakes and discovery probes are
+excluded. The lobby forwards records from room workers with the room ID.
+Count `event=join role=player` records as new player connections, excluding
+`event=resume` records and spectators. A disconnect's `duration_ms` measures
+the connected segment, so a resumed player has multiple segments. These
+records contain no player names, IP addresses, chat, or resume tokens.
+
+```bash
+journalctl --user -u gd-doom-coop.service -u gd-doom-deathmatch.service \
+  -u gd-doom-lobby.service --since '7 days ago' --grep 'gd-doom-usage'
+```
+
 ## Alternative: WSS through the existing HTTPS port
 
 If a dedicated public port cannot be opened, an administrator can add this

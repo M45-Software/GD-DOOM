@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"sync"
 	"sync/atomic"
@@ -37,6 +38,7 @@ type Server struct {
 	rosterRevision   uint64
 	rosterMembership uint64
 	rosterStamp      time.Time
+	usageLog         *log.Logger
 }
 
 type joinRequest struct {
@@ -203,6 +205,7 @@ func (s *Server) Serve(ctx context.Context, listener net.Listener) error {
 					return ErrServerOverloaded
 				}
 				for count := 0; !now.Before(next) && count < 4; count++ {
+					s.drainQueuedInputs()
 					result, err := s.match.Step()
 					if err != nil {
 						return err
@@ -280,6 +283,14 @@ func (s *Server) drop(id ConnectionID) {
 	s.publishRoster(time.Now())
 }
 
+// Drain the input already admitted by readers before finalizing a due tic.
+// Snapshot the queue length so sustained arrivals cannot postpone simulation.
+func (s *Server) drainQueuedInputs() {
+	for range len(s.incoming) {
+		s.acceptClientInput(<-s.incoming)
+	}
+}
+
 func (s *Server) acceptClientInput(message clientMessage) {
 	if message.peer != nil {
 		<-message.peer.inputSlots
@@ -297,7 +308,10 @@ func (s *Server) acceptClientInput(message clientMessage) {
 		}
 		// Publish one atomic epoch/ID pair only after the whole batch
 		// passed owner validation. Writers still require a sent baseline.
-		peer.snapshotAck.Store(&snapshotAcknowledgment{epoch: s.match.Epoch(), id: s.match.players[message.id].ackedSnapshot})
+		epoch, id := s.match.Epoch(), s.match.players[message.id].ackedSnapshot
+		if ack := peer.snapshotAck.Load(); ack == nil || ack.epoch != epoch || ack.id != id {
+			peer.snapshotAck.Store(&snapshotAcknowledgment{epoch: epoch, id: id})
+		}
 	}
 }
 
@@ -384,6 +398,33 @@ func (s *Server) serveConnection(ctx context.Context, conn net.Conn) {
 	}()
 	if err := writeStreamMessage(conn, reply.welcome); err != nil {
 		return
+	}
+	endReason := "transport_closed"
+	if s.usageLog != nil {
+		start := time.Now()
+		role := "player"
+		if hello.Spectator {
+			role = "spectator"
+		}
+		event := "join"
+		if hello.ResumeToken != ([32]byte{}) {
+			event = "resume"
+		}
+		s.usageLog.Printf("event=%s epoch=%x connection=%d role=%s", event, reply.welcome.Epoch, reply.id, role)
+		defer func() {
+			if endReason == "transport_closed" {
+				switch {
+				case p.finishing.Load():
+					endReason = "match_complete"
+				case !resumable:
+					endReason = "protocol_rejected"
+				case ctx.Err() != nil:
+					endReason = "server_stopped"
+				}
+			}
+			s.usageLog.Printf("event=disconnect epoch=%x connection=%d role=%s reason=%s duration_ms=%d",
+				reply.welcome.Epoch, reply.id, role, endReason, time.Since(start).Milliseconds())
+		}()
 	}
 	_ = conn.SetDeadline(time.Time{})
 	writerDone := make(chan struct{})
@@ -499,6 +540,7 @@ func (s *Server) serveConnection(ctx context.Context, conn net.Conn) {
 			return
 		}
 		if _, ok := message.(Disconnect); ok {
+			endReason = "left"
 			resumable = false
 			return
 		}

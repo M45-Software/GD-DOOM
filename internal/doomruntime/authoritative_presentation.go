@@ -38,8 +38,9 @@ type authorityRenderState struct {
 }
 
 const (
-	authorityRenderMaxFrames = 8
-	authorityRenderDelayTics = 3
+	authorityRenderMaxFrames     = 8
+	authorityRenderDelayTics     = 3
+	authorityRenderFastDelayTics = 2
 	// Ordinary two-tic snapshots start three tics behind the server. A
 	// large gap can recover closer to the newest frame, but never extrapolate
 	// or accumulate an unbounded presentation delay. Collision stays current.
@@ -47,11 +48,17 @@ const (
 )
 
 func newAuthorityRenderTimeline(from, to authorityRenderFrame, now time.Time) *authorityRenderState {
+	gap := to.tic - from.tic
+	delay := authorityRenderDelayTics
+	if gap == 1 {
+		// A one-tic feed needs one less tick of presentation buffering.
+		delay = authorityRenderFastDelayTics
+	}
 	s := &authorityRenderState{frames: []authorityRenderFrame{from, to}, stamp: now,
-		tic: math.Max(float64(from.tic), float64(to.tic-authorityRenderDelayTics))}
-	if gap := to.tic - from.tic; gap < authorityRenderDelayTics {
+		tic: math.Max(float64(from.tic), float64(to.tic-delay))}
+	if gap < delay {
 		// Warm up only once. Subsequent packet arrivals never reset this clock.
-		s.stamp = now.Add(time.Duration(authorityRenderDelayTics-gap) * time.Second / doomTicsPerSecond)
+		s.stamp = now.Add(time.Duration(delay-gap) * time.Second / doomTicsPerSecond)
 	}
 	s.resetActorCuts(from, to)
 	s.selectFrames()

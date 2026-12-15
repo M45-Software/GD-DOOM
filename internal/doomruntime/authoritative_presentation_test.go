@@ -396,3 +396,15 @@ func TestAuthorityRemotePlayersRenderMirroredAndCorpseSprites(t *testing.T) {
 		}
 	}
 }
+
+func TestAuthorityPresentationOneTickFeedStartsOneTickSooner(t *testing.T) {
+	now := time.Unix(100, 0)
+	stamp := func(tic int) time.Time { return now.Add(time.Duration(tic) * time.Second / 35) }
+	s := newAuthorityRenderTimeline(authorityTimelineTestFrame(0), authorityTimelineTestFrame(1), stamp(1))
+	for tic := 2; tic <= 10; tic++ {
+		s.appendFrame(authorityTimelineTestFrame(tic), stamp(tic))
+		if want := float64(tic - 2); math.Abs(s.tic-want) > 1e-6 {
+			t.Fatalf("feed at tic %d rendered %.6f, want %.0f", tic, s.tic, want)
+		}
+	}
+}

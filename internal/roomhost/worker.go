@@ -1,9 +1,11 @@
 package roomhost
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/url"
 	"os"
@@ -22,13 +24,18 @@ import (
 // Keep only the tail of a worker's diagnostics; stdout cannot grow with room
 // lifetime or block the child on an undrained pipe.
 type workerLog struct {
-	mu   sync.Mutex
-	data []byte
+	mu      sync.Mutex
+	data    []byte
+	usage   io.Writer
+	roomID  string
+	line    []byte
+	discard bool
 }
 
 func (b *workerLog) Write(p []byte) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	b.forwardUsage(p)
 	const limit = 32 << 10
 	n := len(p)
 	if len(p) >= limit {
@@ -42,6 +49,33 @@ func (b *workerLog) Write(p []byte) (int, error) {
 	b.data = append(b.data, p...)
 	return n, nil
 }
+
+// Child output can split or combine lines across writes. Only forward short
+// usage records and keep the existing bounded diagnostics tail for failures.
+func (b *workerLog) forwardUsage(p []byte) {
+	if b.usage == nil {
+		return
+	}
+	const maxLine = 512
+	for len(p) != 0 {
+		part, rest, complete := bytes.Cut(p, []byte{'\n'})
+		if !b.discard {
+			if len(b.line)+len(part) > maxLine {
+				b.discard = true
+			} else {
+				b.line = append(b.line, part...)
+			}
+		}
+		if complete {
+			if !b.discard && bytes.HasPrefix(b.line, []byte(netgame.UsageLogPrefix)) {
+				fmt.Fprintf(b.usage, "%sroom=%s %s\n", netgame.UsageLogPrefix, b.roomID, b.line[len(netgame.UsageLogPrefix):])
+			}
+			b.line, b.discard = b.line[:0], false
+		}
+		p = rest
+	}
+}
+
 func (b *workerLog) bytes() []byte { b.mu.Lock(); defer b.mu.Unlock(); return slices.Clone(b.data) }
 
 func (m *Manager) workerArgs(r *managedRoom, pack ContentPack, readyFile string) []string {
@@ -71,7 +105,7 @@ func (m *Manager) runWorker(r *managedRoom, pack ContentPack) {
 	ctx, cancel := context.WithCancel(m.ctx)
 	var cmd *exec.Cmd
 	var exited chan error
-	var logs workerLog
+	logs := workerLog{usage: m.config.Log, roomID: r.room.ID}
 	announced, reaped := false, false
 	finalState := "failed"
 	var finalErr error

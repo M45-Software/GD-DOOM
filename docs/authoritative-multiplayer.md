@@ -413,7 +413,9 @@ port mode, Backslash toggles mouse look. Browser players click the game to
 capture the pointer. Relative motion accumulates between the 35 Hz commands,
 is predicted locally once, and is reconciled to the authoritative result.
 Menus, chat and reconnecting clear pending motion and send neutral controls or
-no gameplay input as appropriate. Regression tests cover startup suppression,
+no gameplay input as appropriate. Short fire presses are retained until the next
+command so a tap between command ticks still reaches the server. Regression
+tests cover startup suppression,
 repeated host samples, catch-up commands, sensitivity, inversion and correction
 without duplicate turning.
 
@@ -423,7 +425,11 @@ The server remains fixed at 35 Hz. The client's command clock adjusts by at most
 5% to recover latency lead, with contiguous input tics during ordinary play.
 It preserves fractional interpolation phase when the rate changes, and delayed
 snapshots cannot rewind its server-clock estimate. A new baseline can re-anchor
-the schedule after a stall overtakes prediction.
+the schedule after a stall overtakes prediction. The server advertises a
+two-tic base command lead by default. The client still allows for measured RTT
+and adds a scheduling margin. Operators can restore the previous three-tic
+base with `gdserver -input-lead 3`. Before each simulation step, the server
+processes the input batches already in its bounded queue.
 
 Client rendering keeps its movement clock and interpolation endpoints across
 matching snapshots. Receiving a baseline does not restart camera interpolation;
@@ -435,10 +441,10 @@ tests exercise the outer host gate as well as a moving server with repeated
 latency changes, uneven snapshot delivery and the server's held-input policy.
 
 Remote players, monsters, projectiles and spectator camera motion interpolate
-raw snapshots on a monotonic server-tic timeline rather than starting another
-blend whenever a packet arrives. The buffer normally adds three tics (about
-86 ms) of visual delay, retains at most eight frames, and bounds recovery delay
-to seven tics. A stalled stream holds the newest known pose without
+raw snapshots on a monotonic server-tic timeline. The buffer starts two tics
+behind the server (about 57 ms) when the first two snapshots are a tic apart,
+and three tics behind (about 86 ms) for wider gaps. It retains at most eight
+frames and bounds recovery delay to seven tics. A stalled stream holds the newest known pose without
 extrapolating. Player incarnation/teleport changes cut immediately and clear
 affected pose history; confirmed gameplay and collision always use the newest
 server state. Deterministic tests exercise 120 Hz rendering with uneven snapshot

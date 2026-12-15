@@ -15,6 +15,7 @@ import (
 
 type authorityClientUpdateState struct {
 	mouseTurnPending int64
+	firePending      bool
 	scoreboardHeld   bool
 	networkHUD       authorityNetworkHUDCache
 	stamp            time.Time
@@ -81,6 +82,7 @@ func (g *game) updateAuthoritativeClient() error {
 		if g.bindingJustPressed(bindingUse) || (g.isDead && g.deathRestartJustPressed()) {
 			g.pendingUse = true
 		}
+		g.captureAuthoritativeFireInput()
 		g.captureAuthoritativeWeaponInput()
 	}
 	applyRuntimeCursorMode(!g.mouseLookBlocked() && !chatOwnsInput && g.mode == viewWalk && g.shouldCaptureCursor())
@@ -330,6 +332,12 @@ func (g *game) captureAuthoritativeWeaponInput() {
 	}
 }
 
+// A fire press may land between two command ticks and be released before the
+// next one. Preserve the edge until that command is built.
+func (g *game) captureAuthoritativeFireInput() {
+	g.clientUpdate.firePending = g.clientUpdate.firePending || g.bindingJustPressed(bindingFire) || g.input.touchRightY < -0.65
+}
+
 func (g *game) buildAuthoritativeClientTic() demo.Tic {
 	if g.mouseLookBlocked() || g.chatComposeOpen {
 		g.clearAuthoritativeInputIntent()
@@ -364,8 +372,8 @@ func (g *game) buildAuthoritativeClientTic() demo.Tic {
 			cmd.turn--
 		}
 	}
-	use, fire := g.pendingUse, g.bindingHeld(bindingFire)
-	g.pendingUse = false
+	use, fire := g.pendingUse, g.clientUpdate.firePending || g.bindingHeld(bindingFire)
+	g.pendingUse, g.clientUpdate.firePending = false, false
 	if g.input.touchLeftX != 0 || g.input.touchLeftY != 0 || g.input.touchRightX != 0 || g.input.touchRightY != 0 {
 		cmd.forward = int64(float64(forwardMove[1]) * (-g.input.touchLeftY))
 		cmd.side = int64(float64(sideMove[1]) * g.input.touchLeftX)
@@ -394,7 +402,7 @@ func (g *game) buildAuthoritativeClientTic() demo.Tic {
 }
 
 func (g *game) clearAuthoritativeInputIntent() {
-	g.pendingUse, g.mouseLookSet = false, false
+	g.pendingUse, g.clientUpdate.firePending, g.mouseLookSet = false, false, false
 	g.demoWeaponSlot, g.clientUpdate.turnHeld = 0, 0
 	g.input.mouseTurnRawAccum, g.clientUpdate.mouseTurnPending = 0, 0
 }
