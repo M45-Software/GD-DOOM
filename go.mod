@@ -13,7 +13,7 @@ require (
 	github.com/hajimehoshi/ebiten/v2 v2.10.6
 	github.com/klauspost/compress v1.20.5
 	github.com/quic-go/quic-go v0.66.0
-	github.com/quic-go/webtransport-go v0.13.0
+	github.com/quic-go/webtransport-go v0.14.0
 	github.com/remeh/sizedwaitgroup v1.0.0
 	github.com/sinshu/go-meltysynth v0.1.2
 	github.com/youthlin/silk v0.0.4
